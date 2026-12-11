@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d1117">
+  <title>JENCAMCHECK — Real-Time Detection Website</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0d1117;
+      --panel: #161b22;
+      --border: #2a3240;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --yellow: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px;
+      background: #0f172a;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand, .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .brand { font-size: 1.15rem; font-weight: 800; letter-spacing: .4px; }
+    .badge {
+      padding: 3px 8px;
+      border: 1px solid rgba(56,189,248,.35);
+      border-radius: 999px;
+      background: rgba(56,189,248,.15);
+      color: var(--accent);
+      font-size: .72rem;
+      font-weight: 600;
+    }
+    button, .file-btn {
+      display: inline-flex;
+      align-items: center;
+      min-height: 38px;
+      padding: 8px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #1f2937;
+      color: var(--text);
+      font: inherit;
+      font-size: .88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color .15s, background .15s;
+    }
+    button:hover, .file-btn:hover { border-color: var(--accent); }
+    button:focus-visible, .file-btn:focus-within, input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    button.primary { background: #0284c7; border-color: #0ea5e9; color: #fff; }
+    button.primary:hover { background: #0369a1; }
+    button.danger { background: rgba(239,68,68,.15); border-color: rgba(239,68,68,.45); color: #fca5a5; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    input[type="file"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(320px, 430px);
+      gap: 16px;
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 16px 20px;
+    }
+    @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } }
+    @media (max-width: 520px) {
+      header { padding: 12px; }
+      .layout { padding: 12px; }
+      .controls { width: 100%; }
+      .controls > * { flex: 1 1 auto; justify-content: center; }
+      .stage-wrap { min-height: 260px !important; }
+    }
+    .card, .step { overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+    .stage-wrap {
+      position: relative;
+      display: flex;
+      min-height: 420px;
+      align-items: center;
+      justify-content: center;
+      background: #05070b;
+    }
+    canvas { display: block; width: 100%; height: auto; max-height: 70vh; object-fit: contain; }
+    .placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 24px;
+      color: var(--muted);
+      text-align: center;
+    }
+    .stage-footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: .84rem;
+    }
+    .legend { display: flex; flex-wrap: wrap; gap: 14px; }
+    .dot { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 50%; }
+    .sidebar { display: flex; flex-direction: column; gap: 12px; }
+    .step { padding: 12px 14px; }
+    .step-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 700;
+      letter-spacing: .5px;
+      text-transform: uppercase;
+    }
+    .metric-row { display: flex; justify-content: space-between; gap: 8px; margin: 4px 0; font-size: .86rem; }
+    .formula {
+      margin: 6px 0;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #0d1117;
+      color: #bae6fd;
+      font: .78rem ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .gauge-track, .yaw-track {
+      position: relative;
+      margin: 8px 0;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: #0d1117;
+    }
+    .gauge-track { height: 12px; overflow: hidden; }
+    .gauge-fill { width: 0; height: 100%; background: var(--green); transition: width .08s linear; }
+    .yaw-track { height: 16px; }
+    .yaw-thresh { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--yellow); }
+    .yaw-needle {
+      position: absolute;
+      top: 1px;
+      width: 12px;
+      height: 12px;
+      transform: translateX(-50%);
+      border-radius: 50%;
+      background: var(--green);
+    }
+    .sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 8px; color: var(--muted); font-size: .78rem; }
+    .sliders input[type="range"] { display: block; width: 100%; }
+    .alerts-list { display: flex; max-height: 250px; flex-direction: column; gap: 8px; overflow-y: auto; }
+    .alert-item { padding: 8px 10px; border: 1px solid var(--border); border-left: 3px solid var(--red); border-radius: 8px; background: #0d1117; font-size: .82rem; }
+    .alert-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .alert-actions button { min-height: 30px; padding: 4px 8px; font-size: .75rem; }
+    .alert-actions a { align-self: center; margin-left: 4px; color: var(--accent); font-size: .75rem; }
+    .modal-video { display: none; width: 100%; margin-top: 8px; border: 1px solid var(--border); border-radius: 8px; }
+    .muted { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>JENCAMCHECK</span>
+      <span class="badge">LIVE BROWSER DEMO</span>
+      <span id="statusPill" class="badge" style="color:#cbd5e1;border-color:#334155;">Idle</span>
+    </div>
+    <div class="controls">
+      <button id="btnWebcam" class="primary">Start Live Webcam &amp; Mic</button>
+      <label class="file-btn" for="fileInput">Test Video File
+        <input id="fileInput" type="file" accept="video/*">
+      </label>
+      <button id="btnManual" disabled>Trigger Test Clip</button>
+      <button id="btnStop" class="danger" disabled>Stop</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="card" aria-label="Video preview and controls">
+      <div class="stage-wrap">
+        <video id="video" playsinline muted style="display:none;"></video>
+        <canvas id="canvas" width="960" height="540" aria-label="Video with face tracking overlay"></canvas>
+        <div id="placeholder" class="placeholder">
+          <strong style="font-size:1.1rem;color:#e6edf3;">Start the webcam or choose a test video</strong>
+          <div style="max-width:480px;line-height:1.5;">
+            Face tracking and speech-level detection run in your browser. The demo does not upload video.
+            A camera or video file and an internet connection for the MediaPipe model are required.
+          </div>
+        </div>
+      </div>
+      <div class="stage-footer">
+        <div class="legend">
+          <span><i class="dot" style="background:var(--green)"></i>Normal</span>
+          <span><i class="dot" style="background:var(--yellow)"></i>Holding Pose</span>
+          <span><i class="dot" style="background:var(--red)"></i>Flagged &amp; Recording</span>
+          <span><i class="dot" style="background:#f472b6"></i>Nose Dot</span>
+        </div>
+        <div>
+          <label><input type="checkbox" id="chkMirror" checked> Mirror Webcam</label>
+          &nbsp;&nbsp;
+          <label><input type="checkbox" id="chkPitch"> Flag Looking Down</label>
+        </div>
+      </div>
+    </section>
+
+    <aside class="sidebar">
+      <section class="step">
+        <div class="step-title"><span>1. Face &amp; Seat Tracker</span><span id="fpsLabel">0 FPS</span></div>
+        <div class="metric-row"><span>Seats Locked:</span><strong id="seatCount">0</strong></div>
+        <div class="metric-row"><span>AI Engine:</span><span id="modelStatus" class="muted">Waiting to start</span></div>
+      </section>
+      <section class="step">
+        <div class="step-title"><span>2. Head Pose Math</span><span id="poseState" style="color:var(--green)">NORMAL</span></div>
+        <div class="formula">Yaw = (nose.x - cheekMid.x) / faceWidth</div>
+        <div class="metric-row"><span id="focusSeat">Seat: —</span><strong id="yawVal">Yaw: 0.00 | Hold: 0.0s</strong></div>
+        <div class="yaw-track">
+          <div id="yawThreshL" class="yaw-thresh"></div><div id="yawThreshR" class="yaw-thresh"></div>
+          <div id="yawNeedle" class="yaw-needle" style="left:50%"></div>
+        </div>
+        <div class="gauge-track"><div id="holdBar" class="gauge-fill" style="background:var(--yellow)"></div></div>
+        <div class="sliders">
+          <label>Yaw Limit: <span id="lblYaw">0.30</span><input id="rngYaw" type="range" min=".15" max=".50" step=".02" value=".30"></label>
+          <label>Hold Time: <span id="lblHold">2.0s</span><input id="rngHold" type="range" min=".5" max="5" step=".5" value="2"></label>
+        </div>
+      </section>
+      <section class="step">
+        <div class="step-title"><span>3. Microphone Talking Detector</span><span id="audioState" class="muted">OFF</span></div>
+        <div class="metric-row"><span>Live Sound Level:</span><strong id="rmsVal">0</strong></div>
+        <div class="gauge-track"><div id="audioBar" class="gauge-fill"></div></div>
+        <div class="metric-row"><span>Sustained Speech Meter:</span><strong id="speechTimer">0.0s / 1.5s</strong></div>
+        <div class="sliders" style="grid-template-columns:1fr">
+          <label>Speech Threshold (RMS): <span id="lblAudio">18</span><input id="rngAudio" type="range" min="5" max="60" step="1" value="18"></label>
+        </div>
+      </section>
+      <section class="step">
+        <div class="step-title"><span>4 &amp; 5. Flagged Clips</span><span id="recStatus" class="muted">Ready</span></div>
+        <video id="reviewPlayer" class="modal-video" controls></video>
+        <div id="alertsList" class="alerts-list" style="margin-top:8px">
+          <div class="muted" style="font-size:.82rem">No alerts yet. Turn your head, speak for 1.5 seconds, or trigger a test clip.</div>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <script type="module">
+    import { FilesetResolver, FaceLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/vision_bundle.mjs";
+
+    const $ = (id) => document.getElementById(id);
+    const video = $("video"), canvas = $("canvas"), ctx = canvas.getContext("2d");
+    const placeholder = $("placeholder");
+    const btnWebcam = $("btnWebcam"), fileInput = $("fileInput");
+    const btnManual = $("btnManual"), btnStop = $("btnStop");
+    const statusPill = $("statusPill"), modelStatus = $("modelStatus");
+    const fpsLabel = $("fpsLabel"), seatCount = $("seatCount");
+    const poseState = $("poseState"), focusSeat = $("focusSeat"), yawVal = $("yawVal");
+    const yawNeedle = $("yawNeedle"), yawThreshL = $("yawThreshL"), yawThreshR = $("yawThreshR");
+    const holdBar = $("holdBar"), audioState = $("audioState"), rmsVal = $("rmsVal");
+    const audioBar = $("audioBar"), speechTimer = $("speechTimer");
+    const recStatus = $("recStatus"), alertsList = $("alertsList"), reviewPlayer = $("reviewPlayer");
+    const chkMirror = $("chkMirror"), chkPitch = $("chkPitch");
+    const rngYaw = $("rngYaw"), rngHold = $("rngHold"), rngAudio = $("rngAudio");
+    const lblYaw = $("lblYaw"), lblHold = $("lblHold"), lblAudio = $("lblAudio");
+
+    let faceLandmarker = null, mediaStream = null, audioCtx = null, analyser = null;
+    let rafId = null, running = false, isWebcamSource = false, objectUrl = null;
+    let lastVideoTime = -1, lastMpTs = 0, prevFramePerf = performance.now(), fpsSmooth = 0;
+    let nextSeatId = 1, speechHoldSec = 0, lastAudioAlert = 0, isRecordingClip = false, alertSeq = 0;
+    const tracks = new Map();
+
+    function updateThresholdMarkers() {
+      const y = Number(rngYaw.value);
+      lblYaw.textContent = y.toFixed(2);
+      lblHold.textContent = `${Number(rngHold.value).toFixed(1)}s`;
+      lblAudio.textContent = rngAudio.value;
+      yawThreshL.style.left = `${Math.max(2, Math.min(98, ((-y / .6) + 1) * 50))}%`;
+      yawThreshR.style.left = `${Math.max(2, Math.min(98, ((y / .6) + 1) * 50))}%`;
+    }
+    [rngYaw, rngHold, rngAudio].forEach((input) => input.addEventListener("input", updateThresholdMarkers));
+    updateThresholdMarkers();
+
+    async function initModel() {
+      if (faceLandmarker) return faceLandmarker;
+      modelStatus.textContent = "Loading AI model…";
+      statusPill.textContent = "Loading AI";
+      const vision = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm");
+      const modelUrl = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+      try {
+        faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
+          baseOptions: { modelAssetPath: modelUrl, delegate: "GPU" },
+          runningMode: "VIDEO", numFaces: 15
+        });
+        modelStatus.textContent = "Ready (GPU)";
+      } catch (gpuError) {
+        console.warn("GPU face tracking unavailable; trying CPU.", gpuError);
+        faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
+          baseOptions: { modelAssetPath: modelUrl, delegate: "CPU" },
+          runningMode: "VIDEO", numFaces: 15
+        });
+        modelStatus.textContent = "Ready (CPU)";
+      }
+      return faceLandmarker;
+    }
+
+    function stopAll() {
+      running = false;
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      rafId = null;
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((track) => track.stop());
+        mediaStream = null;
+      }
+      if (audioCtx) {
+        audioCtx.close().catch((error) => console.warn("Could not close audio context.", error));
+        audioCtx = null;
+        analyser = null;
+      }
+      video.pause();
+      video.srcObject = null;
+      video.removeAttribute("src");
+      video.load();
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+        objectUrl = null;
+      }
+      tracks.clear();
+      nextSeatId = 1;
+      speechHoldSec = 0;
+      seatCount.textContent = "0";
+      btnManual.disabled = true;
+      btnStop.disabled = true;
+      statusPill.textContent = "Stopped";
+      statusPill.style.color = "#cbd5e1";
+      statusPill.style.borderColor = "#334155";
+      audioState.textContent = "OFF";
+      audioState.className = "muted";
+      speechTimer.textContent = "0.0s / 1.5s";
+      rmsVal.textContent = "0";
+      audioBar.style.width = "0%";
+      placeholder.hidden = false;
+    }
+    btnStop.addEventListener("click", stopAll);
+
+    btnWebcam.addEventListener("click", async () => {
+      stopAll();
+      try {
+        await initModel();
+        statusPill.textContent = "Requesting camera…";
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: true
+        });
+        isWebcamSource = true;
+        video.srcObject = mediaStream;
+        await video.play();
+        setupAudioAnalyser(mediaStream);
+        startLoop();
+      } catch (error) {
+        console.error("Could not start webcam or microphone.", error);
+        stopAll();
+        statusPill.textContent = "Permission Error";
+        modelStatus.textContent = error.message || "Could not initialize the camera or model";
+        alert(`Could not start webcam/mic: ${error.message}\n\nUse HTTPS or http://localhost and allow camera/microphone access.`);
+      }
+    });
+
+    fileInput.addEventListener("change", async () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      stopAll();
+      fileInput.value = "";
+      try {
+        await initModel();
+        isWebcamSource = false;
+        objectUrl = URL.createObjectURL(file);
+        video.src = objectUrl;
+        video.loop = true;
+        await video.play();
+        audioState.textContent = "Video File";
+        startLoop();
+      } catch (error) {
+        console.error("Could not play selected video.", error);
+        stopAll();
+        statusPill.textContent = "Video Error";
+        modelStatus.textContent = error.message || "Could not load the video";
+        alert(`Could not load the video: ${error.message}`);
+      }
+    });
+
+    function setupAudioAnalyser(stream) {
+      if (!stream.getAudioTracks().length) {
+        audioState.textContent = "No Mic";
+        return;
+      }
+      audioCtx = new AudioContext();
+      const source = audioCtx.createMediaStreamSource(stream);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 1024;
+      source.connect(analyser);
+      audioState.textContent = "Listening";
+    }
+
+    function startLoop() {
+      placeholder.hidden = true;
+      btnManual.disabled = false;
+      btnStop.disabled = false;
+      statusPill.textContent = "LIVE MONITORING";
+      statusPill.style.color = "#4ade80";
+      statusPill.style.borderColor = "rgba(74,222,128,.45)";
+      running = true;
+      lastVideoTime = -1;
+      prevFramePerf = performance.now();
+      loop();
+    }
+
+    function updateSeats(detections, nowSec) {
+      for (const track of tracks.values()) track.matched = false;
+      const pairs = [];
+      detections.forEach((det, dIdx) => {
+        for (const [sid, track] of tracks) {
+          const dist = Math.hypot(det.cx - track.cx, det.cy - track.cy);
+          if (dist <= .13) pairs.push({ dist, dIdx, sid });
+        }
+      });
+      pairs.sort((a, b) => a.dist - b.dist);
+      const usedD = new Set(), usedS = new Set();
+      for (const pair of pairs) {
+        if (usedD.has(pair.dIdx) || usedS.has(pair.sid)) continue;
+        usedD.add(pair.dIdx);
+        usedS.add(pair.sid);
+        const detection = detections[pair.dIdx], track = tracks.get(pair.sid);
+        track.cx = .7 * track.cx + .3 * detection.cx;
+        track.cy = .7 * track.cy + .3 * detection.cy;
+        Object.assign(track, {
+          yaw: detection.yaw, pitch: detection.pitch, bbox: detection.bbox,
+          pts: detection.pts, lastSeen: nowSec, matched: true
+        });
+      }
+      detections.forEach((detection, index) => {
+        if (usedD.has(index)) return;
+        const sid = nextSeatId++;
+        tracks.set(sid, {
+          seatId: sid, ...detection, lastSeen: nowSec, turnStart: null,
+          pitchStart: null, lastAlert: 0, matched: true
+        });
+      });
+      for (const [sid, track] of tracks) {
+        if (track.matched) continue;
+        const unseen = nowSec - track.lastSeen;
+        if (unseen > .75) { track.turnStart = null; track.pitchStart = null; }
+        if (unseen > 6) tracks.delete(sid);
+      }
+      return [...tracks.values()].filter((track) => track.matched);
+    }
+
+    function addAlertText(element, text, color) {
+      element.textContent = text;
+      if (color) element.style.color = color;
+      return element;
+    }
+
+    function recordVerificationClip(seatLabel, reason) {
+      if (isRecordingClip || !running) return;
+      isRecordingClip = true;
+      const id = ++alertSeq;
+      const card = document.createElement("div");
+      card.className = "alert-item";
+      const heading = document.createElement("div");
+      const strong = document.createElement("strong");
+      strong.textContent = `#${id} ${seatLabel}`;
+      heading.append(strong, document.createTextNode(` (${new Date().toLocaleTimeString()})`));
+      heading.lastChild.className = "muted";
+      const reasonEl = addAlertText(document.createElement("div"), reason, "#fca5a5");
+      reasonEl.style.marginTop = "2px";
+      const actions = document.createElement("div");
+      actions.className = "alert-actions";
+      actions.append(addAlertText(document.createElement("span"), "Recording 4s clip…", "var(--yellow)"));
+      card.append(heading, reasonEl, actions);
+      if (alertsList.children.length === 1 && alertsList.firstElementChild.classList.contains("muted")) {
+        alertsList.replaceChildren();
+      }
+      alertsList.prepend(card);
+      recStatus.textContent = "Recording 4s…";
+      recStatus.style.color = "var(--yellow)";
+
+      const canvasStream = canvas.captureStream(20);
+      const audioTrack = mediaStream?.getAudioTracks()[0];
+      if (audioTrack) canvasStream.addTrack(audioTrack);
+      let recorder;
+      try {
+        const mimeType = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"]
+          .find((type) => MediaRecorder.isTypeSupported(type));
+        recorder = new MediaRecorder(canvasStream, mimeType ? { mimeType } : undefined);
+      } catch (error) {
+        console.warn("Clip recording is unavailable.", error);
+        actions.replaceChildren(addAlertText(document.createElement("span"), "Alert logged; clip recording is unsupported.", "var(--muted)"));
+        canvasStream.getTracks().forEach((track) => track.stop());
+        isRecordingClip = false;
+        recStatus.textContent = "Ready";
+        return;
+      }
+      const chunks = [];
+      recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+      recorder.onerror = (event) => console.error("Clip recording failed.", event.error);
+      recorder.onstop = () => {
+        canvasStream.getTracks().forEach((track) => track.stop());
+        const blob = new Blob(chunks, { type: recorder.mimeType || "video/webm" });
+        const url = URL.createObjectURL(blob);
+        const play = document.createElement("button");
+        play.textContent = "Play Clip";
+        play.addEventListener("click", () => {
+          reviewPlayer.style.display = "block";
+          reviewPlayer.src = url;
+          reviewPlayer.play().catch((error) => console.error("Could not play recorded clip.", error));
+        });
+        const falseAlarm = document.createElement("button");
+        falseAlarm.textContent = "False Alarm";
+        falseAlarm.addEventListener("click", () => {
+          card.style.borderLeftColor = "var(--green)";
+          actions.replaceChildren(addAlertText(document.createElement("span"), "Reviewed: False Alarm", "var(--green)"));
+        });
+        const confirm = document.createElement("button");
+        confirm.textContent = "Confirm Violation";
+        confirm.addEventListener("click", () => {
+          card.style.borderLeftColor = "var(--red)";
+          actions.replaceChildren(addAlertText(document.createElement("span"), "Reviewed: Confirmed Violation", "#fca5a5"));
+        });
+        const download = document.createElement("a");
+        download.href = url;
+        download.download = `jencamcheck_alert_${id}.webm`;
+        download.textContent = "Download";
+        actions.replaceChildren(play, falseAlarm, confirm, download);
+        isRecordingClip = false;
+        recStatus.textContent = "Ready";
+        recStatus.style.color = "var(--green)";
+      };
+      recorder.start();
+      window.setTimeout(() => {
+        if (recorder.state === "recording") recorder.stop();
+      }, 4000);
+    }
+
+    btnManual.addEventListener("click", () => recordVerificationClip("Manual Test", "Operator triggered a test clip"));
+
+    function loop() {
+      if (!running) return;
+      rafId = requestAnimationFrame(loop);
+      if (video.readyState < 2 || !video.videoWidth) return;
+      if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+      }
+      const perfNow = performance.now();
+      const dtSec = Math.min(.2, (perfNow - prevFramePerf) / 1000);
+      prevFramePerf = perfNow;
+      if (dtSec > 0) fpsSmooth = fpsSmooth ? .85 * fpsSmooth + .15 / dtSec : 1 / dtSec;
+      fpsLabel.textContent = `${fpsSmooth.toFixed(1)} FPS`;
+      const mirror = isWebcamSource && chkMirror.checked;
+      ctx.save();
+      if (mirror) { ctx.translate(canvas.width, 0); ctx.scale(-1, 1); }
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      ctx.restore();
+
+      let activeTracks = [];
+      const nowSec = perfNow / 1000;
+      if (video.currentTime !== lastVideoTime) {
+        lastVideoTime = video.currentTime;
+        lastMpTs = Math.max(lastMpTs + 1, Math.round(perfNow));
+        const result = faceLandmarker.detectForVideo(video, lastMpTs);
+        const detections = (result.faceLandmarks || []).map((landmarks) => {
+          const mapX = (x) => mirror ? 1 - x : x;
+          const nose = landmarks[1], left = landmarks[234], right = landmarks[454];
+          const forehead = landmarks[10], chin = landmarks[152];
+          const nx = mapX(nose.x), lx = mapX(left.x), rx = mapX(right.x);
+          const minCheek = Math.min(lx, rx), maxCheek = Math.max(lx, rx);
+          const width = maxCheek - minCheek;
+          const yaw = width > 1e-4 ? (nx - (minCheek + maxCheek) / 2) / width : 0;
+          const height = chin.y - forehead.y;
+          const pitch = height > 1e-4 ? (nose.y - (forehead.y + chin.y) / 2) / height : 0;
+          const xs = landmarks.map((point) => mapX(point.x) * canvas.width);
+          const ys = landmarks.map((point) => point.y * canvas.height);
+          return {
+            cx: nx, cy: nose.y, yaw, pitch,
+            bbox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
+            pts: {
+              nose: [nx * canvas.width, nose.y * canvas.height],
+              left: [lx * canvas.width, left.y * canvas.height],
+              right: [rx * canvas.width, right.y * canvas.height],
+              fore: [mapX(forehead.x) * canvas.width, forehead.y * canvas.height],
+              chin: [mapX(chin.x) * canvas.width, chin.y * canvas.height]
+            }
+          };
+        });
+        activeTracks = updateSeats(detections, nowSec);
+      } else {
+        activeTracks = [...tracks.values()].filter((track) => track.matched);
+      }
+
+      seatCount.textContent = String(activeTracks.length);
+      const yawLimit = Number(rngYaw.value), holdLimit = Number(rngHold.value);
+      for (const track of activeTracks) {
+        const [x1, y1, x2, y2] = track.bbox;
+        const turning = Math.abs(track.yaw) > yawLimit;
+        const pitching = chkPitch.checked && track.pitch > .22;
+        if (turning) { if (!track.turnStart) track.turnStart = nowSec; } else track.turnStart = null;
+        if (pitching) { if (!track.pitchStart) track.pitchStart = nowSec; } else track.pitchStart = null;
+        const held = Math.max(track.turnStart ? nowSec - track.turnStart : 0, track.pitchStart ? nowSec - track.pitchStart : 0);
+        let color = "#22c55e", tag = "OK";
+        if (held >= holdLimit) {
+          color = "#ef4444"; tag = "FLAGGED";
+          if (nowSec - track.lastAlert > 12) {
+            track.lastAlert = nowSec;
+            const direction = track.yaw > 0 ? "right" : "left";
+            recordVerificationClip(`Seat ${track.seatId}`, `Head turned ${direction} (${held.toFixed(1)}s, yaw ${track.yaw.toFixed(2)})`);
+          }
+        } else if (turning || pitching) { color = "#f59e0b"; tag = `HOLD ${held.toFixed(1)}s`; }
+        ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+        ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 1.5; ctx.beginPath();
+        ctx.moveTo(...track.pts.left); ctx.lineTo(...track.pts.right);
+        ctx.moveTo(...track.pts.fore); ctx.lineTo(...track.pts.chin); ctx.stroke();
+        ctx.fillStyle = "#f472b6"; ctx.beginPath();
+        ctx.arc(track.pts.nose[0], track.pts.nose[1], 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = color; ctx.font = "bold 15px system-ui, sans-serif";
+        ctx.fillText(`Seat ${track.seatId} [${tag}] Y:${track.yaw >= 0 ? "+" : ""}${track.yaw.toFixed(2)}`, x1, Math.max(20, y1 - 10));
+        if (held > 0) {
+          const barWidth = Math.max(90, x2 - x1), barY = Math.max(4, y1 - 34);
+          ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(x1, barY, barWidth, 7);
+          ctx.fillStyle = color; ctx.fillRect(x1, barY, barWidth * Math.min(1, held / holdLimit), 7);
+        }
+      }
+
+      if (activeTracks.length) {
+        const focus = activeTracks.reduce((a, b) => Math.abs(b.yaw) > Math.abs(a.yaw) ? b : a);
+        const held = Math.max(focus.turnStart ? nowSec - focus.turnStart : 0, focus.pitchStart ? nowSec - focus.pitchStart : 0);
+        focusSeat.textContent = `Focus: Seat ${focus.seatId}`;
+        yawVal.textContent = `Yaw: ${focus.yaw >= 0 ? "+" : ""}${focus.yaw.toFixed(2)} | Hold: ${held.toFixed(1)}s`;
+        yawNeedle.style.left = `${Math.max(3, Math.min(97, ((focus.yaw / .6) + 1) * 50))}%`;
+        holdBar.style.width = `${Math.min(100, held / holdLimit * 100)}%`;
+        const flagged = held >= holdLimit;
+        const holding = Math.abs(focus.yaw) > yawLimit || (chkPitch.checked && focus.pitch > .22);
+        const state = flagged ? ["FLAGGED", "var(--red)"] : holding ? ["HOLDING", "var(--yellow)"] : ["NORMAL", "var(--green)"];
+        poseState.textContent = state[0]; poseState.style.color = state[1];
+        yawNeedle.style.background = state[1]; holdBar.style.background = state[1];
+      } else {
+        focusSeat.textContent = "Seat: —";
+        yawVal.textContent = "Yaw: 0.00 | Hold: 0.0s";
+        holdBar.style.width = "0%";
+        poseState.textContent = "NO FACE"; poseState.style.color = "var(--muted)";
+      }
+
+      if (analyser) {
+        const buffer = new Uint8Array(analyser.fftSize);
+        analyser.getByteTimeDomainData(buffer);
+        let sum = 0;
+        for (const sample of buffer) { const value = sample - 128; sum += value * value; }
+        const rms = Math.sqrt(sum / buffer.length), threshold = Number(rngAudio.value);
+        rmsVal.textContent = rms.toFixed(1);
+        audioBar.style.width = `${Math.min(100, rms / 60 * 100)}%`;
+        if (rms >= threshold) {
+          speechHoldSec += dtSec;
+          audioState.textContent = "SPEAKING"; audioState.style.color = "var(--yellow)";
+          audioBar.style.background = "var(--yellow)";
+        } else {
+          speechHoldSec = Math.max(0, speechHoldSec - dtSec * .8);
+          audioState.textContent = "QUIET"; audioState.style.color = "var(--green)";
+          audioBar.style.background = "var(--green)";
+        }
+        speechTimer.textContent = `${speechHoldSec.toFixed(1)}s / 1.5s`;
+        if (speechHoldSec >= 1.5 && nowSec - lastAudioAlert > 12) {
+          lastAudioAlert = nowSec;
+          speechHoldSec = 0;
+          recordVerificationClip("Microphone Audio", "Sustained sound detected for more than 1.5 seconds");
+        }
+      }
+    }
+  </script>
+</body>
+</html>
